@@ -27,7 +27,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -36,10 +36,10 @@ PHONE = (1080, 1920)
 GRID = (0, 240, 1080, 1680)          # the profile grid's 3:4 crop of the phone frame
 INK = np.array([31, 28, 26], np.float32)
 PAPER = np.array([245, 240, 226], np.float32)
-CARD = (253, 252, 248)
-YELLOW = (244, 208, 104)
-DARK = (52, 47, 45)
-GREY = (128, 116, 108)
+CARD = (255, 254, 247)
+YELLOW = (246, 215, 124)
+DARK = (58, 52, 49)
+GREY = (141, 127, 120)
 MALI = "/System/Library/AssetsV2/com_apple_MobileAsset_Font8/ed984fa21d1e6d61a0b6de819d1906dc441a5452.asset/AssetData/Mali.ttc"
 FALLBACK = "/System/Library/Fonts/Supplemental/ChalkboardSE.ttc"
 WEIGHT = {"regular": 0, "medium": 2, "semibold": 4, "bold": 6}
@@ -561,69 +561,100 @@ def tiny_heart(draw, x, y, s, fill, width):
     draw.line(pts, fill=fill, width=width, joint="curve")
 
 
-def chip(text, u, arrow=False):
-    """A white pill with tracked handwriting, as the reference's 'made on' and 'swipe' chips."""
-    f = font(30 * u, "medium")
-    tr = 4 * u
+def hand(size, small=False):
+    """The reel's own two typefaces: Gaegu Bold for the big line, the tag and the chips, Gamja Flower for the small lines."""
+    return ImageFont.truetype(str(HERE / "fonts" / ("GamjaFlower-Regular.ttf" if small else "Gaegu-Bold.ttf")), int(round(size)))
+
+
+def star(draw, x, y, s, fill):
+    """The four-pointed star after "FREE PROMPT" and "made on", its box's top left at x, y."""
+    c, r, pts = 0.13, s / 2, []
+    ends = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+    for i in range(4):
+        p, q = ends[i], ends[(i + 1) % 4]
+        k = ((p[0] + q[0]) * c, (p[1] + q[1]) * c)
+        for t in np.linspace(0, 1, 24):
+            pts.append(tuple(x + r + r * ((1 - t) ** 2 * p[j] + 2 * t * (1 - t) * k[j] + t * t * q[j]) if j == 0 else y + r + r * ((1 - t) ** 2 * p[j] + 2 * t * (1 - t) * k[j] + t * t * q[j]) for j in (0, 1)))
+    draw.polygon(pts, fill=fill)
+
+
+def chip(text, u, arrow=False, mark=False):
+    """A white pill in the reel's hand: "made on ..." with a star, or "swipe" with a thin arrow."""
+    f, tr = hand(35.5 * u), 1.2 * u
     tw = tracked_width(text, f, tr)
-    extra = 74 * u if arrow else 0
-    W, H = int(tw + extra + 64 * u), int(72 * u)
+    W, H = int(29 * u + tw + (17 * u + 29 * u + 26 * u if mark else 25 * u + 26 * u + 35 * u if arrow else 29 * u)), int((75 if arrow else 72) * u)
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, W - 1, H - 1], radius=H // 2, fill=CARD + (255,))
-    asc = f.getbbox("x")
-    x = tracked(d, 32 * u, (H - (asc[3] + asc[1])) / 2 - 2 * u, text, f, DARK, tr)
+    base = H / 2 + (8.5 if arrow else 8.7) * u
+    x = (27 if arrow else 28.5) * u
+    for ch in text:
+        d.text((x, base), ch, font=f, fill=DARK, anchor="ls")
+        x += f.getlength(ch) + tr
+    if mark:
+        star(d, x + 17 * u, H / 2 - 20 * u, 29 * u, DARK)
     if arrow:
-        ax, ay, wd = x + 22 * u, H / 2 + 1 * u, max(2, int(3.4 * u))
-        d.line([(ax, ay), (ax + 40 * u, ay)], fill=DARK, width=wd)
-        d.line([(ax + 28 * u, ay - 10 * u), (ax + 41 * u, ay), (ax + 28 * u, ay + 10 * u)], fill=DARK, width=wd, joint="curve")
+        ax, ay, wd = x + 25 * u, H / 2 + 2.5 * u, max(2, round(1.7 * u))
+        d.line([(ax, ay), (ax + 24 * u, ay)], fill=DARK, width=wd)
+        d.line([(ax + 18.5 * u, ay - 4.4 * u), (ax + 24.5 * u, ay), (ax + 18.5 * u, ay + 4.4 * u)], fill=DARK, width=wd, joint="curve")
     return im
 
 
+CARD_W, CARD_H, CARD_TILT, TAG_TILT, TAG_PAD = 780, 287, 2, 7, 26          # the reel's card (DhDNR-yEROG slide 1), measured 23 Dec 2026
+
+
 def title_card(t, u):
-    """The title card and its tag, flat, in card units (photo pixels x u). Returns (card RGBA, tag RGBA, margin)."""
-    cw, ch = int(t["size"][0] * u), int(t["size"][1] * u)
-    mg = int(100 * u)
-    card = Image.new("RGBA", (cw + 2 * mg, ch + 2 * mg), (0, 0, 0, 0))
+    """The reel's title card and its tag, one to one: the same type, sizes, places and colours; only the words are ours to give.
+    Flat, in card units (photo pixels x u); build() turns the card 2 degrees. "size" scales it. Returns (card RGBA, tag RGBA, margin)."""
+    k = u * t["size"][0] / CARD_W
+    cw, ch, mg = int(CARD_W * k), int(CARD_H * k), int(100 * u)
+    card = Image.new("RGBA", (cw + 2 * mg, ch + 2 * mg), CARD + (0,))
     d = ImageDraw.Draw(card)
-    d.rounded_rectangle([mg, mg, mg + cw, mg + ch], radius=int(t.get("radius", 34) * u), fill=CARD + (255,))
-    fs, big = font(t.get("small_size", 46) * u, "medium"), t.get("big_size", 122)
-    tr = 5 * u
-    while tracked_width(t["big"], font(big * u, "bold"), tr) > cw - 110 * u:      # the big line never touches the card's sides
+    d.rounded_rectangle([mg, mg, mg + cw, mg + ch], radius=int(30 * k), fill=CARD + (244,))      # 95% solid: the photo just shows through
+
+    def row(text, f, tr, cx, base, fill):
+        x = mg + cx * k - tracked_width(text, f, tr) / 2
+        at = [x]
+        for c in text:
+            d.text((x, mg + base * k), c, font=f, fill=fill + (255,), anchor="ls")
+            x += f.getlength(c) + tr
+            at.append(x)
+        return at
+    big, tr = 106, 1 * k
+    while tracked_width(t["big"], hand(big * k), tr) > cw - 100 * k:      # a longer line than the reel's gets smaller type, never the edge
         big -= 2
-    fb = font(big * u, "bold")
-    cx = mg + cw / 2
-    lay = t.get("rows", [0.2, 0.47, 0.8])           # centre of each row, as a share of the card's height
-    w = tracked_width(t["small"], fs, 2 * u)
-    box = fs.getbbox(t["small"])
-    tracked(d, cx - w / 2, mg + ch * lay[0] - (box[1] + box[3]) / 2, t["small"], fs, GREY, 2 * u)
-    w = tracked_width(t["big"], fb, tr)
-    xb = fb.getbbox("x")
-    x_h = xb[3] - xb[1]
-    base = mg + ch * lay[1] + x_h / 2               # baseline of the big line
-    x = cx - w / 2
+    fb = hand(big * k)
     i = t["big"].find(t.get("mark", "\0"))
-    if i >= 0:                                       # yellow marker under one word, lower half of the letters
-        mx0 = x + (tracked_width(t["big"][:i], fb, tr) + tr if i else 0)
-        mx1 = mx0 + tracked_width(t["mark"], fb, tr)
-        d.rounded_rectangle([mx0 - 12 * u, base - x_h * 0.5, mx1 + 14 * u, base + x_h * 0.2], radius=int(7 * u), fill=YELLOW + (255,))
-    tracked(d, x, base - xb[3], t["big"], fb, DARK, tr)
-    sub = t.get("sub", "")
-    if sub:
-        w = tracked_width(sub, fs, 2 * u) + (58 * u if t.get("heart", True) else 0)
-        box = fs.getbbox(sub)
-        end = tracked(d, cx - w / 2, mg + ch * lay[2] - (box[1] + box[3]) / 2, sub, fs, DARK, 2 * u)
+    if i >= 0:                                       # yellow behind one word, the lower half of its letters
+        x = mg + 389.5 * k - tracked_width(t["big"], fb, tr) / 2 + sum(fb.getlength(c) + tr for c in t["big"][:i])
+        d.rectangle([x - 1 * k, mg + 157 * k, x + tracked_width(t["mark"], fb, tr), mg + 191 * k], fill=YELLOW + (255,))
+    row(t["big"], fb, tr, 389.5, 175.7, DARK)
+    row(t["small"], hand(38.6 * k, True), .7 * k, 388, 79.7, GREY)
+    if t.get("sub"):
+        end = row(t["sub"], hand(32.4 * k, True), .5 * k, 367.8 if t.get("heart", True) else 389.5, 244.9, DARK)[-1]
         if t.get("heart", True):
-            tiny_heart(d, end + 30 * u, mg + ch * lay[2] + 4 * u, 34 * u, DARK, max(2, int(3 * u)))
-    ft = font(41 * u, "semibold")
-    tw = tracked_width(t["tag"], ft, 7 * u)
-    TW, TH = int(tw + 70 * u), int(82 * u)
-    tag = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
+            tiny_heart(d, end + 26 * k, mg + 232 * k, 27 * k, DARK, max(2, round(3 * k)))
+    ft, tt = hand(47.5 * k), 2.4 * k
+    text, spark = t["tag"], t.get("tag_star", True)
+    tw = tracked_width(text, ft, tt)
+    TW, TH = int(tw + (120 if spark else 58) * k), int(90.4 * k)      # 413 wide for the reel's two words
+    tag = Image.new("RGBA", (TW, TH), YELLOW + (0,))
     dt = ImageDraw.Draw(tag)
-    dt.rounded_rectangle([0, 0, TW - 1, TH - 1], radius=int(15 * u), fill=YELLOW + (255,))
-    box = ft.getbbox(t["tag"])
-    tracked(dt, 35 * u, (TH - (box[1] + box[3])) / 2, t["tag"], ft, DARK, 7 * u)
-    tag = tag.rotate(t.get("tag_tilt", 6), expand=True, resample=Image.BICUBIC)
+    dt.rounded_rectangle([0, 0, TW - 1, TH - 1], radius=int(14 * k), fill=YELLOW + (255,))
+    x = 29 * k
+    for c in text:
+        dt.text((x, 57 * k), c, font=ft, fill=DARK, anchor="ls")
+        x += ft.getlength(c) + tt
+    if spark:
+        star(dt, x + 19 * k, 19 * k, 40 * k, DARK)
+    tag = tag.rotate(t.get("tag_tilt", TAG_TILT), expand=True, resample=Image.BICUBIC, fillcolor=YELLOW + (0,))
+    pad = int(TAG_PAD * k)                           # and its soft shadow, as the reel's has
+    wide = Image.new("RGBA", (tag.width + 2 * pad, tag.height + 2 * pad), (40, 30, 25, 0))
+    drop = Image.new("L", wide.size, 0)
+    drop.paste(tag.getchannel("A").point(lambda v: v * 0.22), (pad, pad + int(5 * k)))
+    wide.putalpha(drop.filter(ImageFilter.GaussianBlur(7 * k)))
+    wide.alpha_composite(tag, (pad, pad))
+    tag = wide
     return card, tag, mg
 
 
@@ -771,7 +802,10 @@ def build(spec_path):
             dst = np.float32(t["quad"]) * u
         else:
             x0, y0 = t["at"]
-            dst = np.float32([[x0, y0], [x0 + t["size"][0], y0], [x0 + t["size"][0], y0 + t["size"][1]], [x0, y0 + t["size"][1]]]) * u
+            w, h, r = t["size"][0], t["size"][0] * CARD_H / CARD_W, math.radians(t.get("tilt", CARD_TILT))
+            mid = np.float32([x0 + w / 2, y0 + h / 2])
+            turn = np.float32([[math.cos(r), math.sin(r)], [-math.sin(r), math.cos(r)]])
+            dst = (np.float32([[-w, -h], [w, -h], [w, h], [-w, h]]) / 2 @ turn.T + mid) * u
         srcq = np.float32([[mg, mg], [mg + cw, mg], [mg + cw, mg + ch], [mg, mg + ch]])
         Hm = cv2.getPerspectiveTransform(srcq, dst)
         big = np.asarray(card, np.float32)
@@ -799,8 +833,9 @@ def build(spec_path):
         layers = np.maximum(layers, (lift > 0).astype(np.float32))
 
     if tag is not None:
-        tg = tag.resize((tag.width // 2, tag.height // 2), Image.LANCZOS)
-        tx, ty = (np.float32(t["tag_at"]) * pq).astype(int)
+        tg = tag.resize((tag.width // 2, tag.height // 2), Image.BOX)      # Lanczos leaves a pale dashed line along a turned edge
+        k = t["size"][0] / CARD_W                    # the tag sits over the card's top left corner, as the reel's does
+        tx, ty = ((np.float32(t.get("tag_at", [t["at"][0] - 30.8 * k, t["at"][1] - 76 * k])) - TAG_PAD * k) * pq).astype(int)
         paste_rgba(canvas, layers, tg, int(tx), int(ty))
         paste_rgba(np.zeros_like(canvas), overlays, tg, int(tx), int(ty))
     for dd in spec.get("doodles", []):
@@ -809,7 +844,7 @@ def build(spec_path):
         paste_rgba(canvas, layers, tile, x, y)
         paste_rgba(np.zeros_like(canvas), overlays, tile, x, y)
     for c in spec.get("chips", []):
-        tile = chip(c["text"], pq * 2, c.get("arrow", False))
+        tile = chip(c["text"], pq * 2, c.get("arrow", False), c.get("star", False))
         tile = tile.resize((tile.width // 2, tile.height // 2), Image.LANCZOS)
         x = int(c["right"] * pq - tile.width) if "right" in c else int(c["left"] * pq)
         paste_rgba(canvas, layers, tile, x, int(c["top"] * pq))

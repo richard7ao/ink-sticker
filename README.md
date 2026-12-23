@@ -80,8 +80,8 @@ model and a prompt; this one draws from the photo itself, so the person still lo
    | `ink.detail` | boxes drawn a second time at full size: a hand on a prop, a pet's head |
    | `ink.erase` | closed shapes where nothing is drawn, like a rubber: stray marks on a white chest |
    | `ink.gaps` | lines along which no fur tone is drawn, to part a leg from a flank |
-   | `title` | a title card: `at` and `size` (or `quad`, four corners to lay it on a screen or a sign), `over` to lay it across the figure, `tag`, `small`, `big`, `mark`, `sub` |
-   | `chips` | small labels: `text`, `left` or `right`, `top`, `arrow` |
+   | `title` | the carousel's title card: `at` (its top left corner) and `size` (`[780, 287]` is theirs; the width scales it), or `quad`, four corners to lay it on a screen or a sign; `over` lays it across the figure; the words are `tag`, `small`, `big`, `mark` (the word with yellow behind it) and `sub` |
+   | `chips` | small labels: `text`, `left` or `right`, `top`, and `star` or `arrow` after the words |
    | `doodles` | `sun`, `heart`, `sparkle` or `ticks`, each with `x`, `y`, `size`, `rot` |
    | `keep_clear` | a box no word or doodle may touch, for a head Vision has no face for (a pet's) |
    | `private_box` | a box that must end up fully covered, such as a screen with someone else's page on it |
@@ -147,7 +147,8 @@ A missing photo, a photo that isn't 9:16 or a mask that doesn't belong to the ph
 - **Solid blacks:** extended difference of Gaussians (Winnemoeller, Kyprianidis and Olsen, 2012) along the edge flow
   (Kang, Lee and Chui, 2007), kept only where the photo is truly dark: hair, brows, pupils.
 - **Tone:** dots on cloth, pen strokes on hair, short strokes along the lie of fur. Ink or paper, never grey.
-- **Words:** the handwriting is Mali where macOS has it, Chalkboard SE otherwise.
+- **Words:** the title card, its tag and the labels copy the carousel's own: Gaegu Bold and Gamja Flower, both under the SIL Open Font
+  Licence, in `fonts/` with their licences.
 
 ## What it can't draw well yet
 
