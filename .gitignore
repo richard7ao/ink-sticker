@@ -1,0 +1,8 @@
+.venv/
+models/
+__pycache__/
+*-ink/
+*-cover/
+example/out/
+.DS_Store
+export.sh
