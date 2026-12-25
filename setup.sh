@@ -13,7 +13,7 @@ for py in python3.12 python3.13 python3.11 python3.10 python3; do
   .venv/bin/python -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
   if .venv/bin/python -m pip install --quiet -r requirements.txt >/dev/null 2>&1; then ok="$py"; break; fi
 done
-[ -n "$ok" ] || { rm -rf .venv; echo "no Python here can install onnxruntime: install Python 3.12 (brew install python@3.12) and run again"; exit 1; }
+[ -n "$ok" ] || { rm -rf .venv; echo "The Python on this Mac is too old. Get Python 3.12 from https://www.python.org/downloads/macos/ , open the file and click through, open a new Terminal window, type  cd ink-sticker  and run  sh setup.sh  again."; exit 1; }
 echo "python ok  $(.venv/bin/python --version 2>&1) ($ok)"
 
 mkdir -p models

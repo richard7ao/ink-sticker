@@ -12,7 +12,8 @@ draws from the photo itself, so your friend still looks like your friend.
 
 - A Mac with macOS 14 or newer. It doesn't work on Windows or on a phone.
 - Apple's command line tools. Open Terminal, paste `xcode-select --install`, press return and click Install.
-- Python 3.10 to 3.13. `setup.sh` looks for one and tells you if there's none it can use.
+- Python 3.12. The one that comes with Apple's tools is too old. Get it from [python.org](https://www.python.org/downloads/macos/), open the file
+  and click through, then open a new Terminal window.
 - About 300 MB of room.
 
 ## Set it up, once
@@ -29,9 +30,12 @@ It ends with a line that starts with `ready:`.
 
 ## Make one
 
-1. **Pick the photo.** It has to be 9:16, like a phone screen, and at least 1080 pixels wide. If yours isn't, crop it first in Photos. One big
-   face, lit from the front, mouth closed. A small face gives the pen too little to draw. A person from behind works too.
-2. **Put it in the `ink-sticker` folder** and run this, with your photo's name:
+If you've closed Terminal since, open it and type `cd ink-sticker` first.
+
+1. **Pick the photo.** One big face, lit from the front, mouth closed. A small face gives the pen too little to draw. A person from behind works
+   too. A photo straight from an iPhone is fine. Crop it to 9:16 first, in Photos.
+2. **Put it in the ink-sticker folder.** Type `open .` and press return, and the folder opens. Drag your photo in, then run this, with your
+   photo's name (an iPhone calls it something like `IMG_1234.HEIC`):
 
    ```sh
    .venv/bin/python manga_sticker.py make my-photo.jpg

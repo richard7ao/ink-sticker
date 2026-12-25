@@ -19,6 +19,7 @@ file, or in references/manga-sticker.md of the covers skill.
 A missing photo or a mask that isn't of this photo stops before anything is written.
 """
 import hashlib
+import io
 import json
 import math
 import subprocess
@@ -27,7 +28,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageCms, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -678,6 +679,33 @@ def paste_rgba(canvas, alpha_total, tile, x, y):
 
 # ---------------------------------------------------------------- build
 
+def readable(photo, work):
+    """The photo as the rest can use it: the file itself, or a copy in work/ when a phone made it. An iPhone's HEIC goes through sips, which every
+    Mac has; a photo that carries its turn as a note is turned; the iPhone's own colours (Display P3) become the screen's."""
+    work.mkdir(parents=True, exist_ok=True)
+    src = photo
+    if photo.suffix.lower() in (".heic", ".heif", ".hif", ".avif", ".dng"):
+        src = work / "from-phone.jpg"
+        r = subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "best", str(photo), "--out", str(src)], capture_output=True, text=True)
+        if r.returncode or not src.is_file():
+            raise Stop(f"your Mac couldn't open {photo.name}: {(r.stderr or r.stdout).strip()[-200:]}")
+    try:
+        im = Image.open(src)
+        im.load()
+    except OSError:
+        raise Stop(f"{photo.name} isn't a photo this can open. Export it as a JPEG and run it again")
+    icc = im.info.get("icc_profile")
+    foreign = bool(icc) and b"sRGB" not in icc[:4096]
+    if src == photo and im.getexif().get(274, 1) == 1 and not foreign:
+        return photo
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    if foreign:
+        im = ImageCms.profileToProfile(im, ImageCms.ImageCmsProfile(io.BytesIO(icc)), ImageCms.createProfile("sRGB"), outputMode="RGB")
+    im.info.clear()
+    im.save(work / "photo.png")
+    return work / "photo.png"
+
+
 def read_spec(path):
     """The spec, or for a bare photo the plainest one: everything automatic, exports in <photo name>-ink beside it."""
     path = Path(path)
@@ -692,11 +720,12 @@ def build(spec_path):
     out = Path(spec["out"])
     if not photo.is_file():
         raise Stop(f"no photo at {photo}")
-    before_sha = sha(photo)
+    before_sha, original = sha(photo), photo
+    work = out / "work"
+    photo = readable(photo, work)
     src = Image.open(photo).convert("RGB")
     if abs(src.width / src.height - 9 / 16) > 0.01 and not spec.get("any_ratio"):
         raise Stop(f"photo is {src.width}x{src.height}; crop it to 9:16 first (this never crops or stretches for you)")
-    work = out / "work"
     subject, person, faces = vision_masks(photo, work)
 
     if spec.get("mask"):
@@ -863,7 +892,7 @@ def build(spec_path):
     if not spec.get("any_ratio"):                    # the grid crop only means something for a 9:16 cover
         phone.crop(GRID).save(out / "grid.jpg", quality=93, subsampling=0)
         phone.crop(GRID).resize((360, 480), Image.LANCZOS).save(out / "thumb.png")
-    if sha(photo) != before_sha:
+    if sha(original) != before_sha:
         raise Stop("the photo changed while we worked: exports are not to be trusted")
     return check(spec_path, before_sha)
 
@@ -882,7 +911,7 @@ def check(spec_path, before_sha=None):
     overlays = np.asarray(Image.open(out / "overlays-alpha.png"), np.float32) / 255
     M = np.asarray(Image.open(out / "mask-used.png"), np.float32) / 255
     F = np.asarray(Image.open(out / "front-used.png"), np.float32) / 255
-    q = master.shape[1] / Image.open(photo).width
+    q = master.shape[1] / Image.open(out / "work" / "photo.png" if (out / "work" / "photo.png").exists() else photo).width
     faces = [f for f in json.loads((out / "work" / "faces.json").read_text())
              if on_subject({"box": [v * q for v in f["box"]]}, M * (F < 0.5))]     # the subject's faces, not one on a screen
     pq = master.shape[1] / PHONE[0]
