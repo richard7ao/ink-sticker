@@ -33,7 +33,8 @@ It ends with a line that starts with `ready:`.
 If you've closed Terminal since, open it and type `cd ink-sticker` first.
 
 1. **Pick the photo.** One big face, lit from the front, mouth closed. A small face gives the pen too little to draw. A person from behind works
-   too. A photo straight from an iPhone is fine. Crop it to 9:16 first, in Photos.
+   too. A photo straight from an iPhone is fine. Crop it to 9:16 first, in Photos. It has to be at least 1080
+   pixels wide, so use the original, not one saved from a chat.
 2. **Put it in the ink-sticker folder.** Type `open .` and press return, and the folder opens. Drag your photo in, then run this, with your
    photo's name (an iPhone calls it something like `IMG_1234.HEIC`):
 
