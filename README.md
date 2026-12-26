@@ -50,8 +50,11 @@ The cut-out is usually good. But clothes can come out ragged, and teeth get line
 a shape round the jumper, a rubber over the teeth. `example/leaves.json` does exactly that for the picture at the top.
 
 You can write that file yourself: [SETTINGS.md](SETTINGS.md) has every setting and the worked example. Or let
-[Claude Code](https://claude.com/claude-code) write it, which needs a paid Claude account. Start it in the `ink-sticker` folder and paste this,
-with your photo's name and your own words where the square brackets are:
+[Claude Code](https://claude.com/claude-code) write it, which needs a paid Claude account:
+
+1. In Terminal, in the `ink-sticker` folder, type `claude` and press return.
+2. The first time, it asks if you trust this folder. Pick yes with the arrow keys before you press return. If `No, exit` is the one marked, return closes it.
+3. Paste this, with your photo's name and your own words where the square brackets are. If it asks before it runs something, read it and say yes.
 
 ```
 Read SETTINGS.md and example/leaves.json.
@@ -64,8 +67,11 @@ teeth]
 
 Write my-photo.json to fix that, run it
 and look at the result. Try again until
-it's clean. Change nothing else.
+it's clean. Change nothing else. Save
+the new one in my-photo-fixed.
 ```
+
+The new `phone.jpg` is in the folder `my-photo-fixed`. The first go stays in `my-photo-ink`, so you can compare them.
 
 ## What it can't draw
 
