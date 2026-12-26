@@ -42,7 +42,9 @@ If you've closed Terminal since, open it and type `cd ink-sticker` first.
    .venv/bin/python manga_sticker.py make my-photo.jpg
    ```
 
-3. **Wait about 15 seconds, then open the new folder, `my-photo-ink`.** `phone.jpg` is the one to post. `sticker.png` is the person alone, with nothing behind them.
+3. **Wait about 15 seconds, then open the new folder, `my-photo-ink`.** `phone.jpg` is the one to post. It's 9:16, the shape of
+   a story. For a normal post, crop it to 3:4 first, because Instagram cuts off anything taller. `sticker.png` is the person alone, with nothing
+   behind them.
 
 ## If the first go isn't right
 
