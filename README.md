@@ -4,7 +4,7 @@ Give it a photo. It redraws the person in black ink, puts a paper edge round the
 
 ![A photo, the first go, and the finished one](example/before-after.jpg)
 
-It's free. It runs on your Mac and the photo never leaves it. The look is
+It's free. It runs on your Mac, and the tool itself never sends your photo anywhere. The look is
 [@warmcorner.ai's](https://www.instagram.com/p/DhDNR-yEROG/). Theirs is made with an image model and a prompt. This one has no prompt: it
 draws from the photo itself, so your friend still looks like your friend.
 
@@ -49,8 +49,10 @@ If you've closed Terminal since, open it and type `cd ink-sticker` first.
 The cut-out is usually good. But clothes can come out ragged, and teeth get lines round them. You fix that by saying where:
 a shape round the jumper, a rubber over the teeth. `example/leaves.json` does exactly that for the picture at the top.
 
-You can write that file yourself: [SETTINGS.md](SETTINGS.md) has every setting and the worked example. Or let
-[Claude Code](https://claude.com/claude-code) write it, which needs a paid Claude account:
+You can write that file yourself: [SETTINGS.md](SETTINGS.md) has every setting and the worked example. Then your photo stays on your Mac.
+
+Or let Claude Code write it. To see what's wrong, it sends your photo and the drawing to Anthropic, the company that makes Claude. It needs a
+paid Claude account. If you don't have Claude Code yet, [install it and sign in](https://code.claude.com/docs/en/quickstart) first.
 
 1. In Terminal, in the `ink-sticker` folder, type `claude` and press return.
 2. The first time, it asks if you trust this folder. Pick yes with the arrow keys before you press return. If `No, exit` is the one marked, return closes it.
